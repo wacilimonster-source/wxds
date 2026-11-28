@@ -145,7 +145,7 @@ class GalleryActivity : AppCompatActivity() {
         else getString(R.string.save_done_index, index + 1)
 
     private fun snackWithRetry(msg: String, retry: () -> Unit) {
-        UiTips.snack(bind.root, msg, getString(R.string.undo), onAction = retry,
+        UiTips.snack(bind.root, msg, getString(R.string.retry), onAction = retry,
             anchor = if (barsVisible) bind.bottomBar else null, long = true)
     }
 
@@ -154,6 +154,9 @@ class GalleryActivity : AppCompatActivity() {
         val dur = 200L
         val top = bind.topBar
         val bottom = bind.bottomBar
+        // 快速连点时新旧动画会互相打架：先取消，再按最终状态收敛
+        top.animate().cancel()
+        bottom.animate().cancel()
         if (barsVisible) {
             top.visibility = View.VISIBLE
             bottom.visibility = View.VISIBLE
@@ -168,10 +171,10 @@ class GalleryActivity : AppCompatActivity() {
         } else {
             top.animate().translationY(-top.height * 0.6f - 1f).alpha(0f).setDuration(dur)
                 .setInterpolator(AccelerateInterpolator())
-                .withEndAction { top.visibility = View.GONE }.start()
+                .withEndAction { if (!barsVisible) top.visibility = View.GONE }.start()
             bottom.animate().translationY(bottom.height * 0.6f + 1f).alpha(0f).setDuration(dur)
                 .setInterpolator(AccelerateInterpolator())
-                .withEndAction { bottom.visibility = View.GONE }.start()
+                .withEndAction { if (!barsVisible) bottom.visibility = View.GONE }.start()
         }
     }
 

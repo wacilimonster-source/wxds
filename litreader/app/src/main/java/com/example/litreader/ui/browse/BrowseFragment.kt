@@ -95,11 +95,11 @@ class BrowseFragment : Fragment() {
     }
 
     private fun selectInternal(sectionId: String) {
-        val idx = sections.indexOf(sectionId)
-        if (idx < 0) return
+        // 持久化的分区可能已失效（旧版本删过分区）：回退到第一个分区，避免懒加载永远不触发
+        val idx = sections.indexOf(sectionId).takeIf { it >= 0 } ?: 0
         bind.sectionPager.setCurrentItem(idx, false)
         activateSection(idx)
-        prefs().edit().putString(PREF_LAST, sectionId).apply()
+        prefs().edit().putString(PREF_LAST, sections[idx]).apply()
     }
 
     private fun prefs() =

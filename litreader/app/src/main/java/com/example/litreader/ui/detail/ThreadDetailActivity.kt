@@ -83,13 +83,15 @@ class ThreadDetailActivity : AppCompatActivity() {
         tid = intent.getStringExtra("tid") ?: return finish()
         val chapterTitle = intent.getStringExtra("title") ?: ""
         bind.tvChapter.text = chapterTitle
-        favorite = intent.getBooleanExtra("favorite", false)
         fontSize = getSharedPreferences("reader", MODE_PRIVATE).getInt(PREF_FONT, 17)
         renderFav()
         renderFloorBar()
 
         lifecycleScope.launch {
             runCatching { repo.markOpened(tid) }
+            // 收藏态以库为准：入口 Intent 不带 favorite，不能沿用默认 false
+            favorite = repo.isFavorite(tid)
+            renderFav()
             sourceId = withContext(Dispatchers.IO) {
                 intent.getStringExtra("sourceId")
                     ?: repo.threadSourceId(tid)

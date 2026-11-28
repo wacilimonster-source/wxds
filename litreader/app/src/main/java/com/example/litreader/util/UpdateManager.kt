@@ -71,7 +71,8 @@ object UpdateManager {
         scope.launch {
             val info = fetchLatestApk()
             if (info == null) {
-                showToast(activity, "检查更新失败")
+                // 静默检查（启动时）失败不打扰用户，只在设置页手动检查时提示
+                if (!silent) showToast(activity, "检查更新失败")
                 return@launch
             }
             if (info.versionCode > parseVersionCode(Constants.VERSION_NAME)) {

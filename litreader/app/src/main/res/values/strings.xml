@@ -99,7 +99,7 @@
     <string name="footer_end">已经到底了</string>
     <!-- 空态分型：筛选零结果 / 无目录 / 网络失败 -->
     <string name="empty_filtered_title">没有符合筛选的帖子</string>
-    <string name="empty_filtered_hint">换个标签或阅读状态试试</string>
+    <string name="empty_filtered_hint">换个标签或阅读状态试试，也可在设置里调整关键词屏蔽</string>
     <string name="empty_no_catalog_title">还没有本地目录</string>
     <string name="empty_no_catalog_hint">先同步目录，帖子会缓存到本地</string>
     <string name="sync_catalog">同步目录</string>

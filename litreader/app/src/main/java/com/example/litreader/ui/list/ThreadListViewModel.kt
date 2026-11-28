@@ -127,6 +127,7 @@ class ThreadListViewModel(
         this.page = target
         this.category = category
         val first = accumulated.isEmpty()
+        _error.value = null
         _loading.value = true
         if (first) _firstLoading.value = true
         loadJob = viewModelScope.launch {
@@ -150,9 +151,7 @@ class ThreadListViewModel(
                 minLoadedPage = this@ThreadListViewModel.page
                 maxLoadedPage = this@ThreadListViewModel.page
                 noMore = list.isEmpty()
-                val shown = filtered()
-                _threads.value = shown
-                _emptyReason.value = emptyReasonFor(shown)
+                publishFiltered()
                 if (sitePageMode) {
                     siteTotalPages = repo.sitePageCount(sourceId, category)
                     validPages = repo.validPageCount(sourceId)
@@ -192,12 +191,12 @@ class ThreadListViewModel(
                 val rows = fetch(page + 1)
                 if (rows.isEmpty()) {
                     noMore = true   // 到底（含站点归档边界），不再触发
-                    _threads.value = filtered()
+                    publishFiltered()
                 } else {
                     accumulated += rows
                     page += 1
                     maxLoadedPage = page
-                    _threads.value = filtered()
+                    publishFiltered()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -238,7 +237,7 @@ class ThreadListViewModel(
             val matchesFilter = (readFilter == -1 || fresh.readState == readFilter) && !fresh.dislike
             if (matchesFilter && accumulated[idx] == fresh) return@launch
             if (matchesFilter) accumulated[idx] = fresh else accumulated.removeAt(idx)
-            _threads.value = filtered()
+            publishFiltered()
         }
     }
 
@@ -257,9 +256,7 @@ class ThreadListViewModel(
                 accumulated.clear()
                 accumulated += all
                 noMore = false
-                val shown = filtered()
-                _threads.value = shown
-                _emptyReason.value = emptyReasonFor(shown)
+                publishFiltered()
                 if (!sitePageMode) {
                     // 目录同步完成后首屏可能仍停留在“共 1 页”：这里必须重算总条数，
                     // 否则页码/跳页/无限滚动会一直按同步前的空目录计算。
@@ -299,7 +296,7 @@ class ThreadListViewModel(
     /** 屏蔽词变化后重发布（不重查库、不动滚动位置，DiffUtil 平滑增删）。 */
     fun refilter() {
         if (accumulated.isEmpty()) return
-        _threads.value = filtered()
+        publishFiltered()
     }
 
     fun selectTag(t: String) {
@@ -384,12 +381,23 @@ class ThreadListViewModel(
             val fresh = runCatching { repo.byId(tid) }.getOrNull() ?: return@launch
             val idx = accumulated.indexOfFirst { it.tid == tid }
             if (idx >= 0) accumulated[idx] = fresh
-            _threads.value = filtered()
+            publishFiltered()
         }
+    }
+
+    /** 列表与空态分型必须同帧发布：隐藏最后一条后若只更新列表，
+     *  Fragment 会读到上一次的 emptyReason，展示成通用空态（引导去刷新/同步）。 */
+    private fun publishFiltered() {
+        val shown = filtered()
+        // 先更新空态分型：threads 的观察者会同步调用 renderEmpty()
+        _emptyReason.value = emptyReasonFor(shown)
+        _threads.value = shown
     }
 
     private fun emptyReasonFor(rows: List<ThreadEntity>): EmptyReason? {
         if (rows.isNotEmpty()) return null
+        // 有原始行但全被不喜欢/关键词/阅读状态筛掉：属于筛选零结果，不是目录缺失
+        if (accumulated.isNotEmpty()) return EmptyReason.FILTERED
         return when {
             readFilter != -1 || tag.isNotEmpty() -> EmptyReason.FILTERED
             sitePageMode -> EmptyReason.NETWORK  // 站点页区：无缓存条目

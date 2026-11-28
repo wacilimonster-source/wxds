@@ -41,6 +41,8 @@ import kotlinx.coroutines.launch
  * 播放位置按 tid+分段落 prefs，重开自动续播；多段视频用顶部 chips 切换。
  * 生命期：onStop 释放播放器（不后台占音频），位置先存；onStart 重建并续播。
  */
+// PlayerView/OkHttpDataSource 等 Media3 API 标记为 UnstableApi，按官方建议显式 opt-in
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlayerActivity : AppCompatActivity() {
     private lateinit var bind: ActivityPlayerBinding
     private lateinit var tid: String

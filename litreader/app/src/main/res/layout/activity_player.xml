@@ -34,7 +34,7 @@
             android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
-            android:tint="#FFFFFF"
+            app:tint="#FFFFFF"
             android:contentDescription="@string/back_cd" />
 
         <TextView

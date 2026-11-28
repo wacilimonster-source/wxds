@@ -123,6 +123,12 @@ class ThreadListFragment : Fragment() {
                 renderFilterButton()
             }.show(parentFragmentManager, "filter")
         }
+        // 筛选零结果空态的行动按钮：清掉标签 + 阅读状态并回第一页
+        bind.btnEmptyClear.setOnClickListener {
+            vm.clearFilters()
+            renderFilterButton()
+            renderTags(vm.tags.value.orEmpty())
+        }
 
         // 无限滚动：距底部 6 项时自动追加下一页
         bind.recycler.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
@@ -322,9 +328,12 @@ class ThreadListFragment : Fragment() {
         syncRunning = st.running
         if (st.running) {
             bind.tvSyncStatus.visibility = View.VISIBLE
-            bind.tvSyncStatus.text = getString(
-                R.string.sync_progress, st.page, maxOf(st.totalPages, st.page), st.totalNew
-            )
+            // 首轮 page=0/total=0 时展示「正在同步目录…」，避免出现 0/0 页的怪状态
+            bind.tvSyncStatus.text = if (st.totalPages <= 0) {
+                getString(R.string.empty_syncing_title)
+            } else {
+                getString(R.string.sync_progress, st.page, maxOf(st.totalPages, st.page), st.totalNew)
+            }
         } else {
             bind.tvSyncStatus.visibility = View.GONE
             if (lastObservedRunning == true) {
