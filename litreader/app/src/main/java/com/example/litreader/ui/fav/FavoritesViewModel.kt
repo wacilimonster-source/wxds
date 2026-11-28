@@ -6,6 +6,9 @@ import com.example.litreader.data.db.ThreadEntity
 import com.example.litreader.data.repo.BookRepository
 import com.example.litreader.data.repo.MarkOps
 import com.example.litreader.data.repo.MarkSnapshot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class FavoritesViewModel(private val repo: BookRepository) : ViewModel() {
@@ -43,30 +46,51 @@ class FavoritesViewModel(private val repo: BookRepository) : ViewModel() {
         load()
     }
 
+    private var loadJob: Job? = null
+
     fun load() {
+        loadJob?.cancel()
+        val activeSection = section
+        val zone = filter
         _loading.value = true
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             try {
-                val list = when (section) {
-                    1 -> repo.favorites(filter)
-                    2 -> repo.disliked(filter)
-                    else -> repo.recents(filter)
+                val list = when (activeSection) {
+                    1 -> repo.favorites(zone)
+                    2 -> repo.disliked(zone)
+                    else -> repo.recents(zone)
+                }
+                val candidate = when (activeSection) {
+                    0 -> list.firstOrNull()
+                    2 -> null
+                    else -> repo.recents(zone, 1).firstOrNull()
                 }
                 _threads.value = list
-                // 续读卡候选：最近打开且未 dislike 的记录（最近定义含收藏帖）
-                _continueCandidate.value =
-                    if (section == 2) null else repo.recents(filter, 1).firstOrNull()
-            } catch (_: Exception) {}
-            finally { _loading.value = false }
+                _continueCandidate.value = candidate
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _threads.value = emptyList()
+                _continueCandidate.value = null
+                _opFailure.value = true
+            } finally {
+                if (isActive) _loading.value = false
+            }
         }
     }
 
     /** 清空最近浏览；快照经回调交 Snackbar 撤销。失败经 onResult(false) 提示重试。 */
     fun clearRecents(onCleared: (List<Pair<String, Long>>) -> Unit, onFailed: () -> Unit) {
         viewModelScope.launch {
-            val snap = try { repo.recentsSnapshot() } catch (_: Exception) { emptyList() }
-            val ok = try { repo.clearRecents(); true } catch (_: Exception) { false }
-            if (ok) onCleared(snap) else onFailed()
+            val snap = try {
+                repo.clearRecentsWithSnapshot()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onFailed()
+                return@launch
+            }
+            onCleared(snap)
             load()
         }
     }
@@ -74,7 +98,8 @@ class FavoritesViewModel(private val repo: BookRepository) : ViewModel() {
     /** 撤销清空：按快照恢复浏览时间（清空后重开的记录保留较新 lastOpenAt）。 */
     fun restoreRecents(snap: List<Pair<String, Long>>) {
         viewModelScope.launch {
-            try { repo.restoreRecents(snap) } catch (_: Exception) {}
+            try { repo.restoreRecents(snap) } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _opFailure.value = true }
             load()
         }
     }

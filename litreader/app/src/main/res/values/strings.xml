@@ -155,9 +155,9 @@
     <string name="search_clear_cd">清除搜索内容</string>
     <string name="search_scope_n">本地缓存标题 · 共 %1$d 条结果</string>
     <string name="search_initial_title">输入关键词搜索</string>
-    <string name="search_initial_hint">搜索已缓存的帖子标题，可在结果里切文学/贴图</string>
+    <string name="search_initial_hint">输入已浏览板块中的帖子标题关键词，再按分区筛选</string>
     <string name="search_empty_title">未找到「%1$s」相关内容</string>
-    <string name="search_empty_hint">换个关键词或清除来源筛选试试</string>
+    <string name="search_empty_hint">试试更短的关键词，或先浏览相关板块以缓存更多标题</string>
     <string name="search_error_title">搜索暂时不可用</string>
     <string name="search_error_hint">本地数据库暂不可用，请重试</string>
     <string name="search_sort_current">排序 · %1$s</string>
@@ -226,4 +226,11 @@
     <string name="retry">重试</string>
     <string name="on">开</string>
     <string name="off">关</string>
+    <string name="search_filtered_hint">可以保留关键词，查看其他分区的匹配结果</string>
+    <string name="search_retry">重新搜索</string>
+    <string name="search_all_zones">搜索全部分区</string>
+    <string name="search_edit">修改关键词</string>
+    <string name="shelf_all_zones">查看全部分区</string>
+    <string name="shelf_zone_empty">当前分区暂无记录</string>
+    <string name="shelf_zone_hint">查看其他分区的记录，或切换上方分类</string>
 </resources>

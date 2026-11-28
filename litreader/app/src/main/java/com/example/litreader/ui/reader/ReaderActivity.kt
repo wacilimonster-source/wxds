@@ -24,7 +24,6 @@ import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -409,7 +408,6 @@ class ReaderActivity : AppCompatActivity() {
                 val ratio = savedRatio()
                 val h = max(1, bind.scrollText.height - bind.scrollWrap.height)
                 bind.scrollWrap.scrollY = (ratio * h).toInt()
-                if (ratio > 0.01f) toast(getString(R.string.reader_restored))
                 restoredOnce = true
             } else {
                 scrollToOffset(restoreOffset)
@@ -419,17 +417,14 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
-    private fun jumpToOffset(offset: Int, quiet: Boolean = false) {
+    private fun jumpToOffset(offset: Int) {
         if (pages.isEmpty()) return
         var idx = 0
         for (i in pages.indices) if (pages[i].startChar <= offset) idx = i
         bind.pager.setCurrentItem(idx, false)
         openRestoreOffset = -1
         updatePageLabel()
-        if (!quiet && !restoredOnce && offset > 0) {
-            toast(getString(R.string.reader_restored))
-            restoredOnce = true
-        }
+        restoredOnce = true
     }
 
     private fun scrollToOffset(offset: Int) {
@@ -804,6 +799,7 @@ class ReaderActivity : AppCompatActivity() {
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             hint = getString(R.string.reader_search_hint)
             setText(searchTerm)
+            selectAll()
         }
         val wrap = FrameLayout(ctx).apply {
             val pad = dp(20)
@@ -820,15 +816,15 @@ class ReaderActivity : AppCompatActivity() {
         searchDialog = dialog
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (ensureSearch(input)) navigateMatch(1)
+                findMatch(input, 1)
             }
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                if (ensureSearch(input)) navigateMatch(-1)
+                findMatch(input, -1)
             }
             input.setOnEditorActionListener { _, actionId, event ->
                 val enter = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
                     event?.keyCode == KeyEvent.KEYCODE_ENTER
-                if (enter && ensureSearch(input)) navigateMatch(1)
+                if (enter && (event == null || event.action == KeyEvent.ACTION_DOWN)) findMatch(input, 1)
                 enter
             }
         }
@@ -843,27 +839,30 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     /** 关键词变化则重新搜索；返回是否存在匹配。 */
-    private fun ensureSearch(input: EditText): Boolean {
+    private fun findMatch(input: EditText, direction: Int) {
         val term = input.text.toString().trim()
-        if (term.isEmpty()) return false
-        if (term != searchTerm) doSearch(term)
-        return searchMatches.isNotEmpty()
+        if (term.isEmpty()) {
+            input.error = getString(R.string.reader_search_hint)
+            input.requestFocus()
+            return
+        }
+        if (term != searchTerm || searchMatches.isEmpty()) doSearch(term, direction)
+        else navigateMatch(direction)
     }
 
-    private fun doSearch(term: String) {
+    private fun doSearch(term: String, direction: Int) {
         val s = spannable ?: return
         clearSearchSpans()
         searchTerm = term
-        val hay = s.toString().lowercase()
-        val needle = term.lowercase()
+        val hay = s.toString()
         val found = ArrayList<Int>()
-        var i = hay.indexOf(needle)
+        var i = hay.indexOf(term, ignoreCase = true)
         while (i >= 0) {
             found.add(i)
             val span = BackgroundColorSpan(0x66FFC107)
-            s.setSpan(span, i, i + needle.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.setSpan(span, i, i + term.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             searchSpans.add(span)
-            i = hay.indexOf(needle, i + needle.length)
+            i = hay.indexOf(term, i + term.length, ignoreCase = true)
         }
         searchMatches = found
         if (found.isEmpty()) {
@@ -872,7 +871,11 @@ class ReaderActivity : AppCompatActivity() {
             return
         }
         val cur = currentOffset()
-        searchIdx = found.indexOfFirst { it >= cur }.let { if (it >= 0) it else 0 }
+        searchIdx = if (direction > 0) {
+            found.indexOfFirst { it >= cur }.let { if (it >= 0) it else 0 }
+        } else {
+            found.indexOfLast { it <= cur }.let { if (it >= 0) it else found.lastIndex }
+        }
         jumpToMatch()
     }
 
@@ -887,7 +890,7 @@ class ReaderActivity : AppCompatActivity() {
             s.setSpan(it, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         searchDialog?.setTitle(getString(R.string.reader_search_count, searchMatches.size, searchIdx + 1))
-        jumpToOffset(start, quiet = true)
+        jumpToOffset(start)
         rebuild(restoreOffset = start)
     }
 
@@ -1113,7 +1116,7 @@ class ReaderActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(ev)
     }
 
-    /** 自动读完：翻/滚到最后一页且开关打开时标记已读完（仅一次，toast 提示）。 */
+    /** 自动读完：翻/滚到最后一页且开关打开时标记已读完（仅一次）。 */
     private fun maybeAutoFinish() {
         if (!autoFinish || !loaded || finished) return
         val atEnd = if (flipMode) {
@@ -1126,7 +1129,6 @@ class ReaderActivity : AppCompatActivity() {
             finished = true
             lifecycleScope.launch { repo.setFinished(tid, true) }
             renderFinishedLabel()
-            toast(getString(R.string.reader_auto_finished))
         }
     }
 
@@ -1169,8 +1171,6 @@ class ReaderActivity : AppCompatActivity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun trim(v: Float): String =
         if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()
-    private fun toast(msg: String) =
-        UiTips.snack(bind.root, msg, anchor = if (menuShown) bind.menuBottom else null)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

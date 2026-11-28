@@ -1,5 +1,6 @@
 package com.example.litreader.data.repo
 
+import androidx.room.withTransaction
 import android.content.SharedPreferences
 import com.example.litreader.data.db.AppDatabase
 import com.example.litreader.data.db.TagCount
@@ -268,11 +269,12 @@ class BookRepository(
     }
 
     /** 清空最近浏览（只清时间戳，不动帖子数据）。 */
-    suspend fun clearRecents() = db.threadDao().clearRecents()
-
-    /** 清空前先取快照（tid→时间），供 Snackbar 撤销恢复。 */
-    suspend fun recentsSnapshot(): List<Pair<String, Long>> =
-        db.threadDao().all().filter { it.lastOpenAt > 0 }.map { it.tid to it.lastOpenAt }
+    suspend fun clearRecentsWithSnapshot(): List<Pair<String, Long>> = db.withTransaction {
+        val dao = db.threadDao()
+        val snapshot = dao.recentTimes().map { it.tid to it.lastOpenAt }
+        dao.clearRecents()
+        snapshot
+    }
 
     /** 撤销清空：按快照恢复 lastOpenAt（trimRecents 的上限裁剪也一并还原）。 */
     suspend fun restoreRecents(snapshot: List<Pair<String, Long>>) {

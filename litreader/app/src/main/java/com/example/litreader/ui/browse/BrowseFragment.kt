@@ -60,7 +60,7 @@ class BrowseFragment : Fragment() {
                 selectInternal(sections.getOrNull(tab.position) ?: return)
             }
             override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) = Unit
-            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) = scrollToTop()
         })
         val last = prefs().getString(PREF_LAST, null) ?: sections.first()
         selectInternal(last)
@@ -86,6 +86,12 @@ class BrowseFragment : Fragment() {
             return
         }
         selectInternal(sectionId)
+    }
+
+    fun scrollToTop() {
+        val section = sections[bind.sectionPager.currentItem]
+        childFragmentManager.fragments.filterIsInstance<ThreadListFragment>()
+            .firstOrNull { it.sectionId() == section }?.scrollToTop()
     }
 
     private fun selectInternal(sectionId: String) {

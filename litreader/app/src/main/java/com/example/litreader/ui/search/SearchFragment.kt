@@ -84,13 +84,7 @@ class SearchFragment : Fragment() {
         // 清除 = 完整初态回滚：输入/已提交词/结果/last_query 同步清空，历史保留
         bind.btnClear.setOnClickListener {
             bind.etSearch.setText("")
-            vm.clearQuery()
-            bind.filterBar.visibility = View.GONE
-            bind.tvSearchScope.visibility = View.GONE
-            bind.historyBar.visibility = View.GONE
-            render(emptyList())
-            renderHistory()
-            bind.etSearch.requestFocus()
+            editQuery()
         }
 
         // 胶囊搜索框聚焦态：描边转朱砂
@@ -112,7 +106,16 @@ class SearchFragment : Fragment() {
         }
 
         bind.tvSearchSort.setOnClickListener { showSortMenu() }
-        bind.btnSearchRetry.setOnClickListener { vm.retry() }
+        bind.btnSearchRetry.setOnClickListener {
+            when {
+                vm.error.value == true -> vm.retry()
+                vm.filter != null -> {
+                    vm.applyFilter(null)
+                    renderZoneChips()
+                }
+                else -> editQuery(selectAll = true)
+            }
+        }
 
         vm.threads.observe(viewLifecycleOwner) { render(it) }
         vm.loading.observe(viewLifecycleOwner) { loading ->
@@ -139,10 +142,11 @@ class SearchFragment : Fragment() {
         // 全选恢复词：用户直接输入即覆盖旧词，不会拼成"旧词+新词"
         val last = vm.lastQuery()
         if (last.isNotEmpty()) {
+            bind.btnClear.visibility = View.VISIBLE
             bind.etSearch.setText(last)
             bind.etSearch.setSelection(0, last.length)
             showQueryUi()
-            vm.search(last)
+            vm.search(last, recordHistory = false)
         } else {
             render(emptyList())
             renderHistory()
@@ -151,6 +155,7 @@ class SearchFragment : Fragment() {
         // 输入即搜：300ms 防抖；清空输入回初态/历史。回车仍走上面的立即搜索。
         bind.etSearch.doAfterTextChanged { text ->
             val q = text?.toString()?.trim().orEmpty()
+            bind.btnClear.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
             searchDebounceJob?.cancel()
             if (q.isEmpty()) {
                 if (vm.query.isNotEmpty()) {
@@ -166,7 +171,7 @@ class SearchFragment : Fragment() {
                 delay(300)
                 if (q != vm.query) {
                     showQueryUi()
-                    vm.search(q)
+                    vm.search(q, recordHistory = false)
                 }
             }
         }
@@ -274,7 +279,12 @@ class SearchFragment : Fragment() {
         val failed = vm.error.value == true
         val empty = list.isEmpty()
         bind.emptyBox.visibility = if ((empty || failed) && vm.loading.value != true) View.VISIBLE else View.GONE
-        bind.btnSearchRetry.visibility = if (failed) View.VISIBLE else View.GONE
+        bind.btnSearchRetry.visibility = if (vm.query.isNotEmpty() && (failed || empty)) View.VISIBLE else View.GONE
+        bind.btnSearchRetry.setText(when {
+            failed -> R.string.search_retry
+            vm.filter != null -> R.string.search_all_zones
+            else -> R.string.search_edit
+        })
         when {
             failed -> {
                 bind.tvEmptyTitle.text = getString(R.string.search_error_title)
@@ -286,7 +296,7 @@ class SearchFragment : Fragment() {
             }
             else -> {
                 bind.tvEmptyTitle.text = getString(R.string.search_empty_title, vm.query)
-                bind.tvEmptyHint.text = getString(R.string.search_empty_hint)
+                bind.tvEmptyHint.text = getString(if (vm.filter != null) R.string.search_filtered_hint else R.string.search_empty_hint)
             }
         }
         renderScope()
@@ -295,7 +305,7 @@ class SearchFragment : Fragment() {
 
     /** 范围说明/结果数：明示只搜本地已缓存标题。 */
     private fun renderScope() {
-        val hasQuery = vm.query.isNotEmpty()
+        val hasQuery = vm.query.isNotEmpty() && vm.loading.value != true && vm.error.value != true
         bind.tvSearchScope.visibility = if (hasQuery) View.VISIBLE else View.GONE
         if (hasQuery) {
             bind.tvSearchScope.text = getString(
@@ -360,7 +370,19 @@ class SearchFragment : Fragment() {
         )
     }
 
-    private fun open(t: ThreadEntity) = com.example.litreader.ui.ThreadNav.open(requireContext(), t)
+    private fun open(t: ThreadEntity) {
+        vm.rememberCurrentQuery()
+        com.example.litreader.ui.ThreadNav.open(requireContext(), t)
+    }
+
+    fun focusQuery() = editQuery(selectAll = true)
+
+    private fun editQuery(selectAll: Boolean = false) {
+        bind.etSearch.requestFocus()
+        if (selectAll) bind.etSearch.selectAll()
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(bind.etSearch, InputMethodManager.SHOW_IMPLICIT)
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 

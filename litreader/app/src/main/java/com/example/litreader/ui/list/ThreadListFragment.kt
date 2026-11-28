@@ -197,6 +197,10 @@ class ThreadListFragment : Fragment() {
     }
 
     /** 浏览页据此把「切到该分区」的激活信号发给对应列表。 */
+    fun scrollToTop() {
+        if (view != null) bind.recycler.scrollToPosition(0)
+    }
+
     fun sectionId(): String = sourceId
 
     /** 浏览页切到本分区时调用（懒加载分区首次可见才请求）。 */

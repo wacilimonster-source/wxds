@@ -18,7 +18,7 @@
         android:paddingStart="14dp"
         android:paddingEnd="6dp"
         android:layout_width="match_parent"
-        android:layout_height="44dp">
+        android:layout_height="48dp">
 
         <ImageView
             android:src="@drawable/ic_search"
@@ -44,6 +44,7 @@
 
         <ImageButton
             android:id="@+id/btnClear"
+            android:visibility="gone"
             android:contentDescription="@string/search_clear_cd"
             android:src="@drawable/ic_close"
             android:layout_width="48dp"
@@ -105,6 +106,8 @@
         </HorizontalScrollView>
         <TextView
             android:id="@+id/tvSearchSort"
+            android:minHeight="48dp"
+            android:gravity="center"
             android:text="@string/fav_sort"
             android:textSize="13sp"
             android:textColor="@color/accent"
@@ -162,6 +165,8 @@
                 android:paddingEnd="32dp" />
             <TextView
                 android:id="@+id/btnSearchRetry"
+                android:minHeight="48dp"
+                android:gravity="center"
                 android:text="@string/empty_action_refresh"
                 android:textSize="13sp"
                 android:textColor="@color/onPrimary"

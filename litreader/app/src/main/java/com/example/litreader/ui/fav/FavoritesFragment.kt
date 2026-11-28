@@ -97,8 +97,16 @@ class FavoritesFragment : Fragment() {
         bind.btnContinue.setOnClickListener {
             vm.continueCandidate.value?.let { open(it) }
         }
+        bind.continueCard.setOnClickListener { bind.btnContinue.performClick() }
         bind.btnEmptyAction.setOnClickListener {
-            (requireActivity() as? MainActivity)?.openSection(MainActivity.SECTION_LIT)
+            if (vm.filter != null) {
+                requireActivity().getSharedPreferences("fav", Context.MODE_PRIVATE)
+                    .edit().putString("zone", "").apply()
+                vm.applyFilter(null)
+                renderFilterChips()
+            } else {
+                (requireActivity() as? MainActivity)?.openSection(MainActivity.SECTION_LIT)
+            }
         }
         renderSectionUi()
         renderFilterChips()
@@ -110,7 +118,7 @@ class FavoritesFragment : Fragment() {
             val hero = vm.continueCandidate.value
             val shown = if (vm.section == 0) list.filter { it.tid != hero?.tid } else list
             adapter.submit(shown, progressMap)
-            bind.emptyBox.visibility = if (shown.isEmpty() && vm.loading.value != true) View.VISIBLE else View.GONE
+            bind.emptyBox.visibility = if (list.isEmpty() && vm.loading.value != true) View.VISIBLE else View.GONE
             renderContinueCard(hero)
         }
         vm.continueCandidate.observe(viewLifecycleOwner) { hero ->
@@ -173,6 +181,8 @@ class FavoritesFragment : Fragment() {
         }
     }
 
+    fun scrollToTop() = bind.recycler.scrollToPosition(0)
+
     private fun relativeTime(ts: Long): String {
         if (ts <= 0) return ""
         val diff = System.currentTimeMillis() - ts
@@ -189,6 +199,7 @@ class FavoritesFragment : Fragment() {
     /** 区筛选 chips：全部 / 文学 / 贴图 / 影院 / 技术（zone 持久化到 fav/zone）。 */
     private fun renderFilterChips() {
         val prefs = requireActivity().getSharedPreferences("fav", Context.MODE_PRIVATE)
+        renderSectionUi()
         val row = bind.filterRow
         row.removeAllViews()
         val options = listOf(
@@ -227,6 +238,14 @@ class FavoritesFragment : Fragment() {
         bind.tvFavClear.visibility = if (vm.section == 0) View.VISIBLE else View.GONE
         // 不喜欢段的空态没有「去逛逛」的引导意义，隐藏行动按钮
         bind.btnEmptyAction.visibility = if (dislike) View.GONE else View.VISIBLE
+        if (vm.filter != null) {
+            bind.btnEmptyAction.visibility = View.VISIBLE
+            bind.btnEmptyAction.setText(R.string.shelf_all_zones)
+            bind.tvEmptyTitle.setText(R.string.shelf_zone_empty)
+            bind.tvEmptyHint.setText(R.string.shelf_zone_hint)
+            return
+        }
+        bind.btnEmptyAction.setText(R.string.empty_action_browse)
         when (vm.section) {
             2 -> {
                 bind.tvEmptyTitle.setText(R.string.empty_dislike_title)
@@ -412,6 +431,14 @@ class FavoritesFragment : Fragment() {
     private fun View.centerY(): Float = (top + bottom) / 2f
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && isResumed) {
+            progressMap = ReadProgress.map(requireContext())
+            vm.load()
+        }
+    }
 
     override fun onResume() {
         super.onResume()

@@ -48,10 +48,10 @@ class SearchViewModel(
     private var searchJob: Job? = null
     private var requestId = 0
 
-    fun search(q: String) {
+    fun search(q: String, recordHistory: Boolean = true) {
         query = q
         persist()
-        if (q.isNotBlank()) rememberHistory(q)
+        if (recordHistory) rememberCurrentQuery()
         reload()
     }
 
@@ -74,7 +74,8 @@ class SearchViewModel(
         prefs.edit().putString("history", (history() - q).joinToString("\u0001")).apply()
     }
 
-    private fun rememberHistory(q: String) {
+    fun rememberCurrentQuery() {
+        val q = query.takeIf { it.isNotBlank() } ?: return
         val next = (listOf(q) + history().filter { it != q }).take(5)
         prefs.edit().putString("history", next.joinToString("\u0001")).apply()
     }

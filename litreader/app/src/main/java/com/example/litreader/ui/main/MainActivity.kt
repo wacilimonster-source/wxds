@@ -25,12 +25,26 @@ class MainActivity : AppCompatActivity() {
 
         bind.bottomNav.setOnItemSelectedListener { item ->
             com.example.litreader.util.Haptics.tick(bind.bottomNav)
+            currentFocus?.let { focused ->
+                val keyboard = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                keyboard.hideSoftInputFromWindow(focused.windowToken, 0)
+                focused.clearFocus()
+            }
             when (item.itemId) {
                 R.id.tab_browse -> { show(TAG_BROWSE); true }
                 R.id.tab_fav -> { show(TAG_FAV); true }
                 R.id.tab_search -> { show(TAG_SEARCH); true }
                 R.id.tab_settings -> { show(TAG_SETTINGS); true }
                 else -> false
+            }
+        }
+        bind.bottomNav.setOnItemReselectedListener { item ->
+            val fm = supportFragmentManager
+            when (item.itemId) {
+                R.id.tab_browse -> (fm.findFragmentByTag(TAG_BROWSE) as? BrowseFragment)?.scrollToTop()
+                R.id.tab_fav -> (fm.findFragmentByTag(TAG_FAV) as? FavoritesFragment)?.scrollToTop()
+                R.id.tab_search -> (fm.findFragmentByTag(TAG_SEARCH) as? SearchFragment)?.focusQuery()
+                R.id.tab_settings -> (fm.findFragmentByTag(TAG_SETTINGS)?.view as? android.widget.ScrollView)?.smoothScrollTo(0, 0)
             }
         }
         if (savedInstanceState == null) {
@@ -64,7 +78,7 @@ class MainActivity : AppCompatActivity() {
             tx.add(R.id.container, create(tag), tag)
         }
         backToBrowse?.isEnabled = tag != TAG_BROWSE
-        tx.commit()
+        tx.commitNow()
     }
 
     /** 供空态行动按钮等跨页签跳转使用（幂等：已在目标页签则不动）。 */

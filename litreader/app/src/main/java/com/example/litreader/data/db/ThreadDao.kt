@@ -118,6 +118,9 @@ interface ThreadDao {
     @Query("UPDATE threads SET lastOpenAt = 0 WHERE lastOpenAt > 0")
     suspend fun clearRecents()
 
+    @Query("SELECT tid, lastOpenAt FROM threads WHERE lastOpenAt > 0")
+    suspend fun recentTimes(): List<RecentTime>
+
     /** 撤销清空：按快照成对恢复（Room 不支持批量键值对，逐条执行）。 */
     @androidx.room.Transaction
     suspend fun restoreLastOpenAt(snapshot: List<Pair<String, Long>>) {
@@ -139,6 +142,8 @@ interface ThreadDao {
 }
 
 /** 标签聚合结果（Room POJO）。 */
+data class RecentTime(val tid: String, val lastOpenAt: Long)
+
 data class TagCount(val tag: String, val n: Int)
 
 /** 帖子标记回读（upsert 前保留收藏/已读/浏览时间/不喜欢/页章，Room POJO）。 */
