@@ -247,15 +247,20 @@ class GalleryPagerAdapter(
         h.boundUrl = url
         h.b.image.setImageDrawable(null)
         h.b.image.reset()
+        loadImage(h, url)
+        h.b.tvRetry.setOnClickListener { loadImage(h, url) }
+    }
+
+    private fun loadImage(h: VH, url: String) {
+        h.b.tvRetry.visibility = View.GONE
         h.b.progress.visibility = View.VISIBLE
         GalleryLoader.load(url, scope) { bmp ->
             if (h.boundUrl != url) return@load
+            h.b.progress.visibility = View.GONE
             if (bmp == null) {
-                h.b.progress.visibility = View.GONE
-                Toast.makeText(h.b.root.context, R.string.image_load_failed, Toast.LENGTH_SHORT).show()
+                h.b.tvRetry.visibility = View.VISIBLE
             } else {
                 h.b.image.setBitmap(bmp)
-                h.b.progress.visibility = View.GONE
             }
         }
     }

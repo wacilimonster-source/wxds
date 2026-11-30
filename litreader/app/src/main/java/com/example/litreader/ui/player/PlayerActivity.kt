@@ -1,13 +1,13 @@
 package com.example.litreader.ui.player
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
@@ -32,6 +32,7 @@ import com.example.litreader.databinding.ActivityPlayerBinding
 import com.example.litreader.util.Haptics
 import com.example.litreader.util.NetError
 import com.example.litreader.util.ReadProgress
+import com.example.litreader.util.UiTips
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -63,6 +64,11 @@ class PlayerActivity : AppCompatActivity() {
     private var resumeHintShown = false
     /** 播放中报错是否已自动重解过一次（k/t 签名短时效，重解拿新令牌；每次起播重置）。 */
     private var autoRetried = false
+    private var favorite = false
+    private var speedIdx = 0
+    private val speeds = floatArrayOf(1.0f, 1.25f, 1.5f, 2.0f)
+    private val speedLabels = arrayOf("1x", "1.25x", "1.5x", "2x")
+    private var isFullscreen = false
 
     private val repo by lazy { BookRepository((application as App).database) }
     private val posPrefs by lazy { getSharedPreferences("reader_pos", MODE_PRIVATE) }
@@ -81,6 +87,39 @@ class PlayerActivity : AppCompatActivity() {
         bind.tvTitle.isSelected = true // 长标题跑马灯
 
         bind.btnBack.setOnClickListener { finish() }
+        bind.btnSpeed.text = getString(R.string.player_speed, speedLabels[speedIdx])
+        bind.btnSpeed.setOnClickListener {
+            Haptics.tick(it)
+            speedIdx = (speedIdx + 1) % speeds.size
+            bind.btnSpeed.text = getString(R.string.player_speed, speedLabels[speedIdx])
+            player?.setPlaybackSpeed(speeds[speedIdx])
+        }
+        bind.btnFullscreen.setOnClickListener {
+            Haptics.tick(it)
+            isFullscreen = !isFullscreen
+            requestedOrientation = if (isFullscreen) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            bind.btnFullscreen.text = getString(
+                if (isFullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen
+            )
+        }
+        lifecycleScope.launch {
+            favorite = runCatching { repo.isFavorite(tid) }.getOrDefault(false)
+            renderFav()
+        }
+        bind.btnFav.setOnClickListener {
+            lifecycleScope.launch {
+                favorite = !favorite
+                repo.setFavorite(tid, favorite)
+                Haptics.key(bind.root)
+                renderFav()
+                ReadProgress.markDirty(this@PlayerActivity, sourceId, tid)
+                UiTips.snack(bind.root, getString(if (favorite) R.string.fav_added else R.string.fav_removed))
+            }
+        }
         bind.btnRetry.setOnClickListener {
             Haptics.tick(it)
             resolvePart(currentPart, needVideos = videos.isEmpty())
@@ -187,6 +226,7 @@ class PlayerActivity : AppCompatActivity() {
         )
         // 拔耳机自动暂停（避免外放）
         p.setHandleAudioBecomingNoisy(true)
+        p.setPlaybackSpeed(speeds[speedIdx])
         p.addListener(listener)
         bind.playerView.player = p
         player = p
@@ -273,10 +313,17 @@ class PlayerActivity : AppCompatActivity() {
         if (resumeMs > 30_000 && (dur <= 0 || resumeMs < dur - 60_000)) {
             val m = resumeMs / 60000
             val s = (resumeMs % 60000) / 1000
-            Toast.makeText(
-                this, getString(R.string.player_resume_hint, "%d:%02d".format(m, s)), Toast.LENGTH_SHORT
-            ).show()
+            UiTips.snack(
+                bind.root,
+                getString(R.string.player_resume_hint, "%d:%02d".format(m, s))
+            )
         }
+    }
+
+    private fun renderFav() {
+        bind.btnFav.setImageResource(
+            if (favorite) R.drawable.ic_star_fill else R.drawable.ic_star_outline
+        )
     }
 
     /** 多段视频：顶部 chips（随控制层显隐），点击切段并按分段续播。 */
@@ -356,5 +403,6 @@ class PlayerActivity : AppCompatActivity() {
                 putExtra("sourceId", sourceId)
             }
         )
+        finish()
     }
 }

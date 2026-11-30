@@ -106,8 +106,17 @@ class KeywordSheet : BottomSheetDialogFragment() {
             hint = getString(R.string.keyword_input_hint)
             textSize = 13f
             setSingleLine(true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             background = androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.bg_search_field_off)
             setPadding(dp(14), dp(9), dp(14), dp(9))
+            setOnEditorActionListener { _, actionId, event ->
+                val done = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                    event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER
+                if (done && (event == null || event.action == android.view.KeyEvent.ACTION_DOWN)) {
+                    addKeyword()
+                    true
+                } else false
+            }
         }
         val add = TextView(ctx).apply {
             text = getString(R.string.keyword_add)
@@ -143,6 +152,19 @@ class KeywordSheet : BottomSheetDialogFragment() {
                     KeywordBlock.save(prefs, sourceId, next)
                     renderChips()
                     onChanged?.invoke()
+                    UiTips.snack(
+                        requireView(),
+                        getString(R.string.keyword_removed, kw),
+                        getString(R.string.undo),
+                        onAction = {
+                            val cur = current()
+                            if (kw !in cur) {
+                                KeywordBlock.save(prefs, sourceId, cur + kw)
+                                renderChips()
+                                onChanged?.invoke()
+                            }
+                        }
+                    )
                 }
             }
             tv.layoutParams = LinearLayout.LayoutParams(

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -14,7 +15,9 @@ import com.example.litreader.data.model.Post
 import com.example.litreader.data.repo.BookRepository
 import com.example.litreader.data.source.SourceRegistry
 import com.example.litreader.databinding.ActivityDetailBinding
+import com.example.litreader.ui.gallery.GalleryActivity
 import com.example.litreader.ui.reader.ReaderActivity
+import com.example.litreader.util.Haptics
 import com.example.litreader.util.NetError
 import com.example.litreader.util.ReadProgress
 import com.example.litreader.util.UiTips
@@ -117,7 +120,9 @@ class ThreadDetailActivity : AppCompatActivity() {
                 lifecycleScope.launch {
                     favorite = !favorite
                     repo.setFavorite(tid, favorite)
+                    Haptics.key(bind.root)
                     renderFav()
+                    UiTips.snack(bind.root, getString(if (favorite) R.string.fav_added else R.string.fav_removed))
                 }
             }
             bind.btnFontUp.setOnClickListener { setFont(fontSize + 1) }
@@ -138,12 +143,34 @@ class ThreadDetailActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWeb() {
         // 论坛楼层视图：技术/贴图区帖子的默认打开方式（ThreadNav 直达），文学帖可从阅读器「论坛」按钮进入
+        bind.web.settings.javaScriptEnabled = true
         bind.web.settings.loadWithOverviewMode = true
+        bind.web.addJavascriptInterface(WebBridge(), "LitBridge")
         WebView.setWebContentsDebuggingEnabled(false)
         // 跟随应用日/夜主题，正文底色与界面一致
         val dark = (resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         if (dark) bind.web.setBackgroundColor(ContextCompat.getColor(this, R.color.bgPaper))
+    }
+
+    private inner class WebBridge {
+        @JavascriptInterface
+        fun openImage(url: String) {
+            runOnUiThread {
+                val list = if (imageUrls.contains(url)) imageUrls else imageUrls + url
+                if (list.isEmpty()) return@runOnUiThread
+                startActivity(Intent(this@ThreadDetailActivity, GalleryActivity::class.java).apply {
+                    putStringArrayListExtra("urls", ArrayList(list))
+                    putExtra("index", list.indexOf(url).coerceAtLeast(0))
+                    putExtra("title", bind.tvChapter.text.toString())
+                })
+            }
+        }
+
+        @JavascriptInterface
+        fun retry() {
+            runOnUiThread { load() }
+        }
     }
 
     private fun totalPages(): Int =
@@ -166,7 +193,8 @@ class ThreadDetailActivity : AppCompatActivity() {
                 repo.markRead(tid)
             } catch (e: Exception) {
                 bind.web.loadDataWithBaseURL(
-                    BASE_URL, readerHtml("<p>加载失败：${NetError.friendly(e)}</p><p>已缓存的章节在联网后仍可离线重读。</p>"),
+                    BASE_URL,
+                    readerHtml("<div style='text-align:center;padding:48px 16px'><p>加载失败：${NetError.friendly(e)}</p><p style='opacity:.7;font-size:13px'>已缓存的章节在联网后仍可离线重读。</p><button class='retry-btn' onclick='LitBridge.retry()'>点击重试</button></div>"),
                     "text/html", "utf-8", null
                 )
             } finally {
@@ -188,20 +216,22 @@ class ThreadDetailActivity : AppCompatActivity() {
             append("<html><head><meta charset='utf-8'/><meta name='viewport' content='width=device-width, initial-scale=1'/>")
             append("<style>")
             append("body{background:$bg;color:$fg;font-size:${fontSize}px;line-height:1.9;padding:18px 16px 28px;word-break:break-word;font-family:serif}")
-            append("img{max-width:100%;height:auto;border-radius:8px}")
+            append("img{max-width:100%;height:auto;border-radius:8px;cursor:pointer}")
             append("video{max-width:100%;border-radius:8px}")
             append(".post{padding:14px 0;border-bottom:1px solid $line}")
             append(".meta{color:$subtle;font-size:${fontSize - 5}px;margin-bottom:8px}")
             append(".badge{display:inline-block;background:$line;color:$subtle;font-size:${fontSize - 6}px;padding:3px 10px;border-radius:99px;margin-bottom:4px}")
+            append(".retry-btn{margin-top:14px;padding:10px 24px;border:none;border-radius:99px;background:#B4543E;color:#fff;font-size:14px}")
             append("a{color:inherit}")
             append("</style></head><body>")
             append(badge)
             append(body)
+            append("<script>document.addEventListener('click',function(e){if(e.target&&e.target.tagName==='IMG'&&e.target.src){e.preventDefault();LitBridge.openImage(e.target.src);}});</script>")
             append("</body></html>")
         }.toString()
     }
 
-    private fun renderPosts(scrollToBottom: Boolean = false) {
+    private fun renderPosts(scrollToBottom: Boolean = false, restoreRatio: Float = -1f) {
         collectImageUrls()
         if (posts.isEmpty()) {
             bind.web.loadDataWithBaseURL(BASE_URL, readerHtml("<p>暂无内容，可能需要登录或帖子已被删除。</p>"), "text/html", "utf-8", null)
@@ -226,6 +256,12 @@ class ThreadDetailActivity : AppCompatActivity() {
         renderFloorBar()
         if (scrollToBottom) {
             bind.web.postDelayed({ bind.web.scrollTo(0, bind.web.contentHeight) }, 350)
+        } else if (restoreRatio >= 0f) {
+            bind.web.postDelayed({
+                @Suppress("DEPRECATION")
+                val totalH = (bind.web.contentHeight * bind.web.scale).toInt()
+                bind.web.scrollTo(0, (totalH * restoreRatio).toInt())
+            }, 120)
         }
     }
 
@@ -313,9 +349,14 @@ class ThreadDetailActivity : AppCompatActivity() {
     }
 
     private fun setFont(size: Int) {
-        fontSize = size.coerceIn(12, 30)
+        val next = size.coerceIn(12, 30)
+        if (next == fontSize) return
+        @Suppress("DEPRECATION")
+        val contentH = (bind.web.contentHeight * bind.web.scale).coerceAtLeast(1f)
+        val ratio = (bind.web.scrollY / contentH).coerceIn(0f, 1f)
+        fontSize = next
         bind.tvFont.text = "$fontSize"
         getSharedPreferences("reader", MODE_PRIVATE).edit().putInt(PREF_FONT, fontSize).apply()
-        if (posts.isNotEmpty()) renderPosts()
+        if (posts.isNotEmpty()) renderPosts(restoreRatio = ratio)
     }
 }

@@ -23,6 +23,7 @@ import com.example.litreader.data.db.ThreadEntity
 import com.example.litreader.databinding.FragmentSearchBinding
 import com.example.litreader.ui.list.ThreadAdapter
 import com.example.litreader.util.Haptics
+import com.example.litreader.util.ReadProgress
 import com.example.litreader.util.Skeleton
 import com.example.litreader.util.UiTips
 import kotlinx.coroutines.Job
@@ -38,6 +39,7 @@ class SearchFragment : Fragment() {
     private lateinit var fieldOff: Drawable
     private lateinit var fieldOn: Drawable
     private var searchDebounceJob: Job? = null
+    private var progressMap: Map<String, Float> = emptyMap()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -59,19 +61,22 @@ class SearchFragment : Fragment() {
             onFavorite = { t ->
                 Haptics.tick(bind.root)
                 val target = !t.favorite
-                vm.toggleFavorite(t)
-                UiTips.snack(
-                    bind.root,
-                    getString(if (target) R.string.fav_added else R.string.fav_removed),
-                    getString(R.string.undo),
-                    onAction = { vm.toggleFavorite(t.copy(favorite = target)) }
-                )
+                vm.setFavoriteSnap(t, target) { snap, v ->
+                    UiTips.snack(
+                        bind.root,
+                        getString(if (target) R.string.fav_added else R.string.fav_removed),
+                        getString(R.string.undo),
+                        onAction = { vm.undoMark(t.tid, snap, v) }
+                    )
+                }
             },
             onDislike = { onDislikeToggle(it) },
             showSection = true
         )
         bind.recycler.layoutManager = LinearLayoutManager(requireContext())
         bind.recycler.adapter = adapter
+        setupSwipe()
+        progressMap = ReadProgress.map(requireContext())
 
         fieldOff = ContextCompat.getDrawable(requireContext(), R.drawable.bg_search_field_off)!!
         fieldOn = ContextCompat.getDrawable(requireContext(), R.drawable.bg_search_field_on)!!
@@ -275,7 +280,7 @@ class SearchFragment : Fragment() {
 
     /** 渲染：初态 / 零结果 / 错误（互相独立，错误可重试且保留查询）。 */
     private fun render(list: List<ThreadEntity>) {
-        adapter.submit(list)
+        adapter.submit(list, progressMap)
         val failed = vm.error.value == true
         val empty = list.isEmpty()
         bind.emptyBox.visibility = if ((empty || failed) && vm.loading.value != true) View.VISIBLE else View.GONE
@@ -361,13 +366,85 @@ class SearchFragment : Fragment() {
         val adding = !t.favorite
         Haptics.tick(bind.root)
         if (adding) Haptics.confirm(bind.root)
-        vm.toggleFavorite(t)
-        UiTips.snack(
-            bind.root,
-            getString(if (adding) R.string.fav_added else R.string.fav_removed),
-            getString(R.string.undo),
-            onAction = { vm.toggleFavorite(t.copy(favorite = adding)) }
-        )
+        vm.setFavoriteSnap(t, adding) { snap, v ->
+            UiTips.snack(
+                bind.root,
+                getString(if (adding) R.string.fav_added else R.string.fav_removed),
+                getString(R.string.undo),
+                onAction = { vm.undoMark(t.tid, snap, v) }
+            )
+        }
+    }
+
+    private fun setupSwipe() {
+        val cb = object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+            0, androidx.recyclerview.widget.ItemTouchHelper.LEFT
+        ) {
+            override fun onMove(
+                rv: androidx.recyclerview.widget.RecyclerView,
+                vh: androidx.recyclerview.widget.RecyclerView.ViewHolder,
+                target: androidx.recyclerview.widget.RecyclerView.ViewHolder
+            ) = false
+
+            override fun onChildDraw(
+                c: android.graphics.Canvas,
+                rv: androidx.recyclerview.widget.RecyclerView,
+                vh: androidx.recyclerview.widget.RecyclerView.ViewHolder,
+                dX: Float,
+                dY: Float,
+                actionState: Int,
+                isCurrentlyActive: Boolean
+            ) {
+                if (dX < 0) {
+                    val view = vh.itemView
+                    val p = android.graphics.Paint().apply {
+                        color = ContextCompat.getColor(requireContext(), R.color.danger)
+                    }
+                    c.drawRect(
+                        view.right.toFloat() + dX, view.top.toFloat(),
+                        view.right.toFloat(), view.bottom.toFloat(), p
+                    )
+                    val alpha = (255f * (-dX / view.width)).coerceIn(0f, 255f).toInt()
+                    val text = getString(R.string.menu_act_dislike)
+                    val paint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = 14 * resources.displayMetrics.density
+                        isAntiAlias = true
+                        this.alpha = alpha
+                    }
+                    val textW = paint.measureText(text)
+                    val centerY = (view.top + view.bottom) / 2f
+                    c.drawText(text, view.right - dp(24) - textW, centerY + paint.textSize / 3, paint)
+                }
+                super.onChildDraw(c, rv, vh, dX, dY, actionState, isCurrentlyActive)
+            }
+
+            override fun onSwiped(vh: androidx.recyclerview.widget.RecyclerView.ViewHolder, dir: Int) {
+                val pos = vh.bindingAdapterPosition
+                if (pos == androidx.recyclerview.widget.RecyclerView.NO_POSITION) return
+                val t = adapter.itemAt(pos) ?: return
+                // 搜索结果保留该条目：滑出后复位位移；行状态由数据更新重绑
+                vh.itemView.translationX = 0f
+                onDislikeToggle(t)
+            }
+        }
+        androidx.recyclerview.widget.ItemTouchHelper(cb).attachToRecyclerView(bind.recycler)
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && isResumed) syncState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncState()
+    }
+
+    private fun syncState() {
+        if (!this::vm.isInitialized) return
+        progressMap = ReadProgress.map(requireContext())
+        vm.refreshResults()
     }
 
     private fun open(t: ThreadEntity) {

@@ -267,6 +267,7 @@ class ThreadAdapter(
         h.b.imgFav.contentDescription = ctx.getString(
             if (t.favorite) R.string.item_unfavorite_cd else R.string.item_favorite_cd
         )
+        h.b.btnDislike.visibility = if (t.dislike) View.VISIBLE else View.GONE
         h.b.btnDislike.setColorFilter(if (t.dislike) pal.danger else pal.inkSecondary)
         h.b.btnDislike.contentDescription = ctx.getString(
             if (t.dislike) R.string.item_undislike_cd else R.string.item_dislike_cd

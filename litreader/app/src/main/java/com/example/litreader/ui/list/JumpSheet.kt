@@ -113,10 +113,12 @@ class JumpSheet : BottomSheetDialogFragment() {
                 row?.addView(cell, lp)
             }
             val scroll = ScrollView(ctx).apply { addView(grid) }
-            root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(14)
                 bottomMargin = dp(12)
-            }.also { it.height = dp(216) })
+            }
+            if (pages.size > 24) lp.height = dp(216)
+            root.addView(scroll, lp)
         }
 
         // 输入兜底：输入页码 + 跳转（总页数未知时禁用提交）

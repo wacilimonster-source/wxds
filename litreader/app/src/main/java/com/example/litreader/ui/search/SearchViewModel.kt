@@ -154,15 +154,28 @@ class SearchViewModel(
         }
     }
 
-    fun toggleFavorite(t: ThreadEntity) {
+    fun setFavoriteSnap(t: ThreadEntity, target: Boolean, onUndoReady: (MarkSnapshot, Int) -> Unit) {
         viewModelScope.launch {
-            val r = markOps.apply(t.tid) { repo.setFavorite(t.tid, !t.favorite) }
+            val r = markOps.apply(t.tid) { repo.setFavorite(t.tid, target) }
             if (r == null) {
                 _opFailure.value = true
                 return@launch
             }
             val cur = _threads.value ?: return@launch
-            _threads.value = cur.map { if (it.tid == t.tid) it.copy(favorite = !t.favorite) else it }
+            _threads.value = cur.map {
+                if (it.tid == t.tid) it.copy(favorite = target, dislike = if (target) false else it.dislike) else it
+            }
+            onUndoReady(r.first, r.second)
+        }
+    }
+
+    /** 从阅读器/详情返回时同步已有结果的最新状态（已读/收藏/不喜欢）。 */
+    fun refreshResults() {
+        val cur = _threads.value
+        if (query.isEmpty() || cur.isNullOrEmpty()) return
+        viewModelScope.launch {
+            val rows = runCatching { repo.search(query, filter) }.getOrNull() ?: return@launch
+            _threads.value = sortResults(rows)
         }
     }
 

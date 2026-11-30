@@ -217,6 +217,10 @@ class ThreadListFragment : Fragment() {
         vm.load(1)
     }
 
+    fun refilter() {
+        if (this::vm.isInitialized) vm.refilter()
+    }
+
     /** 尾部状态：失败重试 > 加载中 > 到底 > 无。 */
     private fun updateFooter() {
         val state = when {
@@ -234,7 +238,7 @@ class ThreadListFragment : Fragment() {
         val first = vm.firstLoading.value == true
         val loading = vm.loading.value == true
         bind.emptyBox.visibility = if (empty && !loading && !first) View.VISIBLE else View.GONE
-        bind.swipe.visibility = if (empty && !first) View.GONE else View.VISIBLE
+        bind.swipe.visibility = if (first) View.GONE else View.VISIBLE
         if (!empty || loading || first) return
         if (syncRunning) {
             bind.tvEmptyTitle.setText(R.string.empty_syncing_title)

@@ -209,10 +209,10 @@
                 android:textSize="13sp"
                 android:textColor="@color/galleryOnDark"
                 android:background="@drawable/bg_menu_tab_line"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
-                android:paddingTop="2dp"
-                android:paddingBottom="6dp"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
                 android:clickable="true"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
@@ -222,11 +222,11 @@
                 android:textSize="13sp"
                 android:textColor="@color/gallerySubtle"
                 android:background="@drawable/bg_menu_tab_line"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
-                android:paddingTop="2dp"
-                android:paddingBottom="6dp"
-                android:layout_marginStart="22dp"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:layout_marginStart="20dp"
                 android:clickable="true"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
@@ -300,9 +300,9 @@
                         android:id="@+id/flowTheme"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        app:constraint_referenced_ids="itemPaper,itemSuede,itemGreen,itemNight,btnTheme"
+                        app:constraint_referenced_ids="itemPaper,itemSuede,itemGreen,itemNight"
                         app:flow_horizontalAlign="start"
-                        app:flow_horizontalGap="14dp"
+                        app:flow_horizontalGap="12dp"
                         app:flow_verticalAlign="center"
                         app:flow_verticalGap="8dp"
                         app:flow_wrapMode="aligned"
@@ -313,17 +313,19 @@
                     <LinearLayout
                         android:id="@+id/itemPaper"
                         android:orientation="vertical"
-                        android:gravity="center_horizontal"
+                        android:gravity="center"
+                        android:minWidth="48dp"
+                        android:minHeight="48dp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content">
                         <View
                             android:id="@+id/dotPaper"
                             android:background="@drawable/dot_paper"
-                            android:layout_width="30dp"
-                            android:layout_height="30dp" />
+                            android:layout_width="32dp"
+                            android:layout_height="32dp" />
                         <TextView
                             android:text="纸白"
-                            android:textSize="9sp"
+                            android:textSize="10sp"
                             android:textColor="@color/gallerySubtle"
                             android:layout_marginTop="4dp"
                             android:layout_width="wrap_content"
@@ -333,17 +335,19 @@
                     <LinearLayout
                         android:id="@+id/itemSuede"
                         android:orientation="vertical"
-                        android:gravity="center_horizontal"
+                        android:gravity="center"
+                        android:minWidth="48dp"
+                        android:minHeight="48dp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content">
                         <View
                             android:id="@+id/dotSuede"
                             android:background="@drawable/dot_suede"
-                            android:layout_width="30dp"
-                            android:layout_height="30dp" />
+                            android:layout_width="32dp"
+                            android:layout_height="32dp" />
                         <TextView
                             android:text="羊皮"
-                            android:textSize="9sp"
+                            android:textSize="10sp"
                             android:textColor="@color/gallerySubtle"
                             android:layout_marginTop="4dp"
                             android:layout_width="wrap_content"
@@ -353,17 +357,19 @@
                     <LinearLayout
                         android:id="@+id/itemGreen"
                         android:orientation="vertical"
-                        android:gravity="center_horizontal"
+                        android:gravity="center"
+                        android:minWidth="48dp"
+                        android:minHeight="48dp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content">
                         <View
                             android:id="@+id/dotGreen"
                             android:background="@drawable/dot_green"
-                            android:layout_width="30dp"
-                            android:layout_height="30dp" />
+                            android:layout_width="32dp"
+                            android:layout_height="32dp" />
                         <TextView
                             android:text="护眼绿"
-                            android:textSize="9sp"
+                            android:textSize="10sp"
                             android:textColor="@color/gallerySubtle"
                             android:layout_marginTop="4dp"
                             android:layout_width="wrap_content"
@@ -373,26 +379,24 @@
                     <LinearLayout
                         android:id="@+id/itemNight"
                         android:orientation="vertical"
-                        android:gravity="center_horizontal"
+                        android:gravity="center"
+                        android:minWidth="48dp"
+                        android:minHeight="48dp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content">
                         <View
                             android:id="@+id/dotNight"
                             android:background="@drawable/dot_night"
-                            android:layout_width="30dp"
-                            android:layout_height="30dp" />
+                            android:layout_width="32dp"
+                            android:layout_height="32dp" />
                         <TextView
                             android:text="夜间"
-                            android:textSize="9sp"
+                            android:textSize="10sp"
                             android:textColor="@color/gallerySubtle"
                             android:layout_marginTop="4dp"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/btnTheme"
-                        style="@style/ReaderMenuItem" />
                 </androidx.constraintlayout.widget.ConstraintLayout>
             </LinearLayout>
 

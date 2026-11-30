@@ -530,6 +530,11 @@ class ReaderActivity : AppCompatActivity() {
                         openGallery(hit.url)
                         return true
                     }
+                    // 菜单展开时点击正文任意区域优先收起菜单，避免误触翻页
+                    if (menuShown) {
+                        toggleMenu()
+                        return true
+                    }
                     // 与翻页模式一致的三区：左上滚、右下滚、中间呼出菜单
                     val w = bind.scrollText.width.toFloat()
                     when {
@@ -592,10 +597,6 @@ class ReaderActivity : AppCompatActivity() {
                 bind.btnLine.text = getString(R.string.reader_line, trim(lineSpacing))
                 rebuild()
             }
-        }
-        bind.btnTheme.setOnClickListener { anchor ->
-            val labels = themes.map { it.label }
-            showChoiceMenu(anchor, labels, themeIdx) { idx -> setThemeIndex(idx) }
         }
         bind.itemPaper.setOnClickListener { setThemeIndex(0) }
         bind.itemSuede.setOnClickListener { setThemeIndex(1) }
@@ -713,7 +714,6 @@ class ReaderActivity : AppCompatActivity() {
         renderFinishedLabel()
         renderDislikeLabel()
         bind.btnLine.text = getString(R.string.reader_line, trim(lineSpacing))
-        bind.btnTheme.text = getString(R.string.reader_theme, theme.label)
         renderPadLabel()
         bind.tvFont.text = "${fontSp()}"
         renderFontBounds()
@@ -774,14 +774,23 @@ class ReaderActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(ctx)
             .setTitle(getString(R.string.reader_floor_jump))
             .setView(wrap)
-            .setPositiveButton(R.string.jump_go) { _, _ ->
-                val f = input.text.toString().toIntOrNull() ?: return@setPositiveButton
-                val target = floorForJump(f) ?: return@setPositiveButton
-                if (flipMode) jumpToOffset(target) else scrollToOffset(target)
-                saveProgress()
-            }
+            .setPositiveButton(R.string.jump_go, null)
             .setNegativeButton(R.string.cancel, null)
             .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val f = input.text.toString().trim().toIntOrNull()
+                if (f == null || f < floors.first() || f > floors.last()) {
+                    input.error = getString(R.string.reader_floor_error, floors.first(), floors.last())
+                    input.requestFocus()
+                    return@setOnClickListener
+                }
+                val target = floorForJump(f) ?: return@setOnClickListener
+                if (flipMode) jumpToOffset(target) else scrollToOffset(target)
+                saveProgress()
+                dialog.dismiss()
+            }
+        }
         dialog.show()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
     }
@@ -833,7 +842,12 @@ class ReaderActivity : AppCompatActivity() {
             clearSearchSpans()
             if (loaded) rebuild(restoreOffset = restoreOffsetForReflow())
         }
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.window?.apply {
+            setGravity(Gravity.TOP)
+            attributes = attributes.apply { y = dp(36) }
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        }
         dialog.show()
         input.requestFocus()
     }
@@ -1060,7 +1074,6 @@ class ReaderActivity : AppCompatActivity() {
         if (themeIdx == idx) return
         Haptics.tick(bind.root)
         themeIdx = idx
-        bind.btnTheme.text = getString(R.string.reader_theme, theme.label)
         renderThemeDots()
         rebuild()
     }
@@ -1149,7 +1162,11 @@ class ReaderActivity : AppCompatActivity() {
     private fun saveProgress() {
         if (!loaded) return
         val ratio = when {
-            flipMode -> if (pages.isEmpty()) 0f else bind.pager.currentItem.toFloat() / pages.size
+            flipMode -> when {
+                pages.isEmpty() -> 0f
+                pages.size == 1 -> 1f
+                else -> bind.pager.currentItem.toFloat() / (pages.size - 1)
+            }
             else -> {
                 val h = max(1, bind.scrollText.height - bind.scrollWrap.height)
                 bind.scrollWrap.scrollY.toFloat() / h
@@ -1195,7 +1212,9 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private val pageCallbacks = object : PageView.Callbacks {
-        override fun onZoneTap(isNext: Boolean) = movePage(if (isNext) 1 else -1)
+        override fun onZoneTap(isNext: Boolean) {
+            if (menuShown) toggleMenu() else movePage(if (isNext) 1 else -1)
+        }
         override fun onCenterTap() = toggleMenu()
         override fun onImageTap(url: String) = openGallery(url)
     }

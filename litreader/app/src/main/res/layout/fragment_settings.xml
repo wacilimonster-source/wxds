@@ -104,6 +104,7 @@
                 android:textSize="15sp" />
 
             <TextView
+                android:id="@+id/tvCrashSub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/crash_logs_empty"

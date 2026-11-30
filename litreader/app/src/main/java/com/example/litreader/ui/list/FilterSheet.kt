@@ -106,7 +106,8 @@ class FilterSheet : BottomSheetDialogFragment() {
             setOnClickListener {
                 Haptics.tick(this)
                 draft = -1
-                render()
+                onApply?.invoke(-1)
+                dismiss()
             }
         }
         val apply = TextView(ctx).apply {

@@ -45,12 +45,23 @@ class SettingsFragment : Fragment() {
         }
         bind.rowCrash.setOnClickListener { showCrashLogs() }
         renderKeywordsSub()
+        renderCrashSub()
     }
 
     override fun onResume() {
         super.onResume()
         // 关键词可能在弹层里改过；从其他页签切回时刷新计数
         renderKeywordsSub()
+        renderCrashSub()
+    }
+
+    private fun renderCrashSub() {
+        val count = requireContext().getExternalFilesDir("crash")?.listFiles()?.size ?: 0
+        bind.tvCrashSub.text = if (count > 0) {
+            getString(R.string.crash_logs_count_n, count)
+        } else {
+            getString(R.string.crash_logs_empty)
+        }
     }
 
     /** 屏蔽词总数 = 各分区之和（KeywordBlock 按分区各存一份）。 */
@@ -110,14 +121,14 @@ class SettingsFragment : Fragment() {
         androidx.appcompat.app.AlertDialog.Builder(requireContext())
             .setTitle(file.name)
             .setView(scroll)
-            .setPositiveButton(R.string.share_image) { _, _ ->
+            .setPositiveButton(R.string.share_log) { _, _ ->
                 startActivity(
                     android.content.Intent.createChooser(
                         android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(android.content.Intent.EXTRA_TEXT, content)
                         },
-                        getString(R.string.share_image)
+                        getString(R.string.share_log)
                     )
                 )
             }

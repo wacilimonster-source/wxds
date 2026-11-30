@@ -94,6 +94,22 @@ class BrowseFragment : Fragment() {
             .firstOrNull { it.sectionId() == section }?.scrollToTop()
     }
 
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && isResumed) refilterAll()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refilterAll()
+    }
+
+    private fun refilterAll() {
+        if (!isAdded) return
+        childFragmentManager.fragments.filterIsInstance<ThreadListFragment>()
+            .forEach { it.refilter() }
+    }
+
     private fun selectInternal(sectionId: String) {
         // 持久化的分区可能已失效（旧版本删过分区）：回退到第一个分区，避免懒加载永远不触发
         val idx = sections.indexOf(sectionId).takeIf { it >= 0 } ?: 0

@@ -149,9 +149,9 @@ class FavoritesFragment : Fragment() {
         }
     }
 
-    /** 续读卡：来源、读到百分比、按钮文案（开始阅读/继续阅读/再读一次）。 */
+    /** 续读卡：来源、读到百分比、按钮文案（开始阅读/继续阅读/再读一次）；仅最近段显示。 */
     private fun renderContinueCard(hero: ThreadEntity?) {
-        val visible = hero != null && vm.section != 2
+        val visible = hero != null && vm.section == 0
         bind.continueCard.visibility = if (visible) View.VISIBLE else View.GONE
         if (!visible || hero == null) return
         val sourceName = SourceRegistry.get(hero.sourceId)?.shortName ?: ""

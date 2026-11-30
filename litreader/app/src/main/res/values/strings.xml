@@ -80,6 +80,14 @@
     <string name="gallery_archived">站点已归档更早的帖子，已回到第 %1$d 页</string>
     <string name="crash_logs">崩溃日志</string>
     <string name="crash_logs_empty">暂无崩溃记录</string>
+    <string name="crash_logs_count_n">共 %1$d 条崩溃记录</string>
+    <string name="share_log">分享日志</string>
+    <string name="player_speed">倍速 %1$s</string>
+    <string name="player_fullscreen">全屏</string>
+    <string name="player_exit_fullscreen">退出全屏</string>
+    <string name="reader_floor_error">请输入有效楼层（%1$d–%2$d）</string>
+    <string name="keyword_removed">已移除「%1$s」</string>
+    <string name="gallery_load_failed_retry">图片加载失败，点击重试</string>
 
     <string name="filter_unread">未读</string>
     <string name="filter_read">已读</string>
